@@ -1,0 +1,87 @@
+<!-- templates/recommender/index.html -->
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Movie Recommender</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Bootstrap CDN for quick styling -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="p-4">
+  <div class="container">
+    <h1 class="mb-3">Movie Recommendation System</h1>
+
+    {% if load_error %}
+      <div class="alert alert-danger">
+        Model files failed to load: {{ load_error }} — check `models/` directory and logs.
+      </div>
+    {% endif %}
+
+    <form id="search-form" class="mb-3">
+      <div class="mb-2">
+        <input id="title" name="title" class="form-control" placeholder="Type a movie title (e.g., Avatar)">
+      </div>
+      <button type="submit" class="btn btn-primary">Recommend</button>
+    </form>
+
+    <div id="result" style="display:none;">
+      <h4>Recommendations for: <span id="input-title"></span></h4>
+      <ul id="rec-list" class="list-group mt-2"></ul>
+    </div>
+
+    <hr>
+    <h5>Try sample titles</h5>
+    <div>
+      {% for t in sample_titles %}
+        <button class="btn btn-outline-secondary btn-sm m-1 sample-btn" data-title="{{ t|escape }}">{{ t }}</button>
+      {% endfor %}
+    </div>
+  </div>
+
+  <script>
+    async function fetchRecommendations(title) {
+      const resp = await fetch("{% url 'recommender:recommend' %}?title=" + encodeURIComponent(title));
+      return await resp.json();
+    }
+
+    document.getElementById("search-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const title = document.getElementById("title").value.trim();
+      if (!title) return;
+      const data = await fetchRecommendations(title);
+      displayResult(data);
+    });
+
+    document.querySelectorAll(".sample-btn").forEach(btn => {
+      btn.addEventListener("click", async () => {
+        const t = btn.getAttribute("data-title");
+        document.getElementById("title").value = t;
+        const data = await fetchRecommendations(t);
+        displayResult(data);
+      });
+    });
+
+    function displayResult(data) {
+      const resultDiv = document.getElementById("result");
+      const list = document.getElementById("rec-list");
+      const inputTitle = document.getElementById("input-title");
+
+      list.innerHTML = "";
+      if (data.error) {
+        inputTitle.textContent = "";
+        list.innerHTML = `<li class="list-group-item list-group-item-danger">${data.error}</li>`;
+      } else {
+        inputTitle.textContent = data.input;
+        data.recommendations.forEach(r => {
+          const li = document.createElement("li");
+          li.className = "list-group-item d-flex justify-content-between align-items-center";
+          li.innerHTML = `<span>${r.title}</span><span class="badge bg-secondary">${r.score.toFixed(3)}</span>`;
+          list.appendChild(li);
+        });
+      }
+      resultDiv.style.display = "block";
+    }
+  </script>
+</body>
+</html>
